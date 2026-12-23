@@ -1,0 +1,35 @@
+name: Initialize FrameUp Wiki
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/initialize-wiki.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish lessons over the initial Wiki welcome page
+        shell: bash
+        run: |
+          set -euo pipefail
+          remote="https://github.com/$GITHUB_REPOSITORY.wiki.git"
+          git fetch --no-tags "$remote" refs/heads/master
+          base=$(git rev-parse FETCH_HEAD)
+          tree=$(git rev-parse HEAD:wiki)
+          if [[ "$(git rev-parse FETCH_HEAD^{tree})" == "$tree" ]]; then
+            echo "Wiki is already up to date."
+            exit 0
+          fi
+          if [[ "$base" != "f3399c58e2faa98af5af6f37beb220b999e38cfc" ]]; then
+            echo "The Wiki was edited since initialization. Review changes before publishing."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          revision=$(git commit-tree "$tree" -p "$base" -m "Publish FrameUp lessons and quizzes")
+          git push "$remote" "$revision:refs/heads/master"
